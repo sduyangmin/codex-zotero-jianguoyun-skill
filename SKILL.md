@@ -1,230 +1,73 @@
 ---
-name: zotero
-description: >
-  Zotero ローカル API + REST API (Web API v3) 連携スキル。DOI からの文献一括インポート、コレクション管理、アイテム検索・一覧表示を行う。
-  REST API 経由でコレクション作成・アイテム CRUD・タグ管理・添付ファイルアップロード・グループライブラリ操作も可能。
-  Use when: (1) DOI リストから Zotero に文献を登録する, (2) Zotero のコレクション一覧・アイテム一覧を取得する,
-  (3) BibTeX/RIS データを Zotero にインポートする, (4) CrossRef API で文献の DOI を検索する,
-  (5) REST API でコレクション作成・アイテム追加・タグ管理を行う, (6) グループライブラリを操作する。
-  Triggers: "zotero", "文献登録", "DOI インポート", "コレクション", "論文追加", "文献管理"
+name: zotero-jianguoyun
+description: Use when importing papers into Zotero, especially when PDFs should be downloaded into Zotero and synced through Jianguoyun WebDAV instead of Zotero cloud storage or plain links.
 ---
 
-# Zotero API Skill
+# Zotero 坚果云同步 Skill
 
-Zotero のローカル HTTP サーバー（`localhost:23119`）および REST API（`api.zotero.org`）経由で文献管理操作を行う。
+## 概述
 
-## 前提条件
+这是一个基于 Zotero 的文献管理 skill，重点增强了 **PDF 下载进 Zotero** 和 **坚果云 WebDAV 同步** 两个环节。
 
-### ローカル API（Zotero 起動中のみ）
+与只创建 metadata 或 `linked_url` 的方案不同，这个 skill 默认会：
 
-Zotero が起動中で、以下の設定が有効であること：
-- Zotero > 環境設定 > 詳細 > 「Allow other applications on this computer to communicate with Zotero」にチェック
+- 创建或复用 Zotero 父条目
+- 下载论文 PDF
+- 创建 `imported_file` 附件
+- 把实体 PDF 写入坚果云 WebDAV 的 Zotero 同步目录
 
-接続確認:
-```bash
-curl -s http://localhost:23119/connector/ping
-```
+## 什么时候用
 
-### REST API（クラウド操作）
+- 你要把论文导入 Zotero
+- 你不希望 PDF 只挂一个链接
+- 你在用坚果云同步 Zotero 附件
+- 你希望 Codex/Agent 直接完成 `论文 -> PDF -> Zotero -> 同步`
 
-環境変数が設定されていること:
-- `ZOTERO_API_KEY`: API キー（https://www.zotero.org/settings/keys で作成）
-- `ZOTERO_USER_ID`: ユーザー ID
+## 主要能力
 
-接続確認:
-```bash
-curl -s -H "Zotero-API-Key: $ZOTERO_API_KEY" "https://api.zotero.org/keys/current"
-```
+- DOI 批量导入
+- BibTeX/RIS 导入
+- collection 搜索与管理
+- arXiv metadata 抓取
+- PDF 附件自动入库
+- 坚果云 WebDAV 同步适配
 
-## コマンド
+## 默认策略
 
-### 1. DOI 一括インポート (`/zotero import`)
+当用户说“下载 PDF 到 Zotero”时，默认按下面的链路执行：
 
-```
-/zotero import <DOI1> <DOI2> ...
-/zotero import --file <doi_list.txt>
-/zotero import --collection "コレクション名"
-```
+1. 识别或创建 Zotero 父条目
+2. 下载 PDF
+3. 创建 `imported_file` 子附件
+4. 写入坚果云 WebDAV
+5. 保持 Zotero 可同步状态
 
-インポートスクリプト:
-```bash
-bash ~/.claude/skills/zotero/scripts/zotero_import.sh --dois "10.1038/xxx,10.2196/yyy" [--collection "名前"]
-```
+默认不做：
 
-処理フロー:
-1. Zotero 起動確認（`/connector/ping`）
-2. 対象コレクション特定（指定なければ現在選択中を使用）
-3. 各 DOI → `doi.org` から BibTeX 取得（失敗時 CrossRef フォールバック）
-4. `/connector/import?session=<unique_id>` に POST
-5. 結果サマリー表示
+- 只创建 `linked_url`
+- 默认走 Zotero 云存储
 
-### 2. 手動 BibTeX インポート (`/zotero bibtex`)
+## 环境变量
 
-DOI のない文献用。BibTeX ファイルを直接インポート:
-```bash
-bash ~/.claude/skills/zotero/scripts/zotero_import.sh --bibtex /path/to/file.bib
-```
+需要：
 
-DOI 不明時は CrossRef API で検索:
-```bash
-curl -s "https://api.crossref.org/works?query.bibliographic=著者名+キーワード&rows=5"
-```
+- `ZOTERO_API_KEY`
+- `ZOTERO_USER_ID`
+- `JIANGUOYUN_WEBDAV_URL`
+- `JIANGUOYUN_WEBDAV_USER`
+- `JIANGUOYUN_WEBDAV_PASSWORD`
 
-### 3. コレクション一覧 (`/zotero collections`)
+推荐把坚果云相关变量放在 `~/.zotero_env`。
 
-```bash
-curl -s http://localhost:23119/api/users/0/collections | python3 -c "
-import json, sys
-for c in json.load(sys.stdin):
-    d = c['data']
-    print(f\"{d['key']}  {d['name']}\")"
-```
+## 关键脚本
 
-### 4. アイテム一覧 (`/zotero list`)
+- `scripts/zotero_import.sh`
+- `scripts/zotero_attach_pdf.py`
+- `scripts/zotero_attach_pdf.sh`
 
-```
-/zotero list                          # 現在選択中コレクション
-/zotero list --collection "名前"      # 指定コレクション
-```
+## 来源说明
 
-### 5. アイテム検索 (`/zotero search`)
+本 skill 基于上游仓库 fork 并扩展：
 
-```
-/zotero search "AI psychosis"
-```
-
-## REST API 操作
-
-### コレクション作成
-
-```bash
-curl -s -X POST \
-  -H "Zotero-API-Key: $ZOTERO_API_KEY" \
-  -H "Content-Type: application/json" \
-  "https://api.zotero.org/users/$ZOTERO_USER_ID/collections" \
-  -d '[{"name": "コレクション名"}]'
-```
-
-### コレクション更新
-
-```bash
-curl -s -X PUT \
-  -H "Zotero-API-Key: $ZOTERO_API_KEY" \
-  -H "Content-Type: application/json" \
-  -H "If-Unmodified-Since-Version: $VERSION" \
-  "https://api.zotero.org/users/$ZOTERO_USER_ID/collections/COLLECTION_KEY" \
-  -d '{"name": "新しい名前"}'
-```
-
-### アイテム作成（最大50件/リクエスト）
-
-```bash
-curl -s -X POST \
-  -H "Zotero-API-Key: $ZOTERO_API_KEY" \
-  -H "Content-Type: application/json" \
-  "https://api.zotero.org/users/$ZOTERO_USER_ID/items" \
-  -d '[{
-    "itemType": "journalArticle",
-    "title": "タイトル",
-    "creators": [{"creatorType": "author", "firstName": "名", "lastName": "姓"}],
-    "collections": ["COLLECTION_KEY"],
-    "tags": [{"tag": "タグ名"}]
-  }]'
-```
-
-### アイテム部分更新（PATCH）
-
-```bash
-curl -s -X PATCH \
-  -H "Zotero-API-Key: $ZOTERO_API_KEY" \
-  -H "Content-Type: application/json" \
-  -H "If-Unmodified-Since-Version: $VERSION" \
-  "https://api.zotero.org/users/$ZOTERO_USER_ID/items/ITEM_KEY" \
-  -d '{"tags": [{"tag": "new-tag"}]}'
-```
-
-### アイテム削除
-
-```bash
-curl -s -X DELETE \
-  -H "Zotero-API-Key: $ZOTERO_API_KEY" \
-  -H "If-Unmodified-Since-Version: $VERSION" \
-  "https://api.zotero.org/users/$ZOTERO_USER_ID/items/ITEM_KEY"
-```
-
-### タグ一括削除
-
-```bash
-curl -s -X DELETE \
-  -H "Zotero-API-Key: $ZOTERO_API_KEY" \
-  -H "If-Unmodified-Since-Version: $VERSION" \
-  "https://api.zotero.org/users/$ZOTERO_USER_ID/tags?tag=tag1+||+tag2"
-```
-
-### グループライブラリ
-
-すべてのエンドポイントは `/users/<userID>` を `/groups/<groupID>` に置き換えるだけ。
-
-```bash
-# 所属グループ一覧
-curl -s -H "Zotero-API-Key: $ZOTERO_API_KEY" \
-  "https://api.zotero.org/users/$ZOTERO_USER_ID/groups"
-```
-
-### 検索（REST API）
-
-```bash
-# キーワード検索
-curl -s -H "Zotero-API-Key: $ZOTERO_API_KEY" \
-  "https://api.zotero.org/users/$ZOTERO_USER_ID/items?q=keyword&qmode=titleCreatorYear"
-
-# タグフィルタ（AND: 複数 tag、OR: || 区切り、NOT: - 接頭辞）
-curl -s -H "Zotero-API-Key: $ZOTERO_API_KEY" \
-  "https://api.zotero.org/users/$ZOTERO_USER_ID/items?tag=AI&tag=review"
-```
-
-## API 概要
-
-### ローカル API
-
-| エンドポイント | メソッド | 用途 |
-|--------------|---------|------|
-| `/connector/ping` | GET/POST | 起動確認 |
-| `/connector/import?session=ID` | POST | BibTeX/RIS インポート |
-| `/connector/getSelectedCollection` | POST | 選択中コレクション |
-| `/api/users/0/collections` | GET | コレクション一覧 |
-| `/api/users/0/collections/:key/items` | GET | アイテム一覧 |
-| `/api/users/0/items` | GET | 全アイテム |
-
-### REST API (api.zotero.org)
-
-| エンドポイント | メソッド | 用途 |
-|--------------|---------|------|
-| `/users/<id>/collections` | GET/POST | コレクション一覧/作成 |
-| `/users/<id>/collections/<key>` | PUT/DELETE | コレクション更新/削除 |
-| `/users/<id>/items` | GET/POST | アイテム一覧/作成（最大50件） |
-| `/users/<id>/items/<key>` | PUT/PATCH/DELETE | アイテム更新/削除 |
-| `/users/<id>/tags` | GET | タグ一覧 |
-| `/users/<id>/tags?tag=...` | DELETE | タグ一括削除 |
-| `/users/<id>/searches` | GET/POST | 保存済み検索 |
-| `/users/<id>/items/<key>/file` | GET/POST/PATCH | 添付ファイル |
-| `/users/<id>/groups` | GET | グループ一覧 |
-| `/groups/<id>/...` | 各種 | グループ操作 |
-
-詳細: [references/api-endpoints.md](references/api-endpoints.md)
-
-## 重要な注意点
-
-### ローカル API
-- **Local API (`/api/...`)** は GET のみ（読み取り専用）
-- **Connector API (`/connector/...`)** は POST で読み書き可能
-- `/connector/import` の `session` パラメータは**毎回ユニーク**にする（重複で 409 エラー）
-- BibTeX にシェル特殊文字がある場合は `--data-binary @file.bib` でファイル経由送信
-- インポート先は **Zotero UI で選択中のコレクション** に保存される
-
-### REST API
-- 認証: `Zotero-API-Key: <key>` ヘッダー（推奨）
-- 更新/削除時は `If-Unmodified-Since-Version: <version>` が必須（未指定 → 428）
-- バッチ上限: 最大 50 件/リクエスト
-- レートリミット: `Backoff` / `429 + Retry-After` ベース
-- 重複送信防止: `Zotero-Write-Token: <token>` ヘッダー
+- 上游：`shoei05/claude-code-zotero-skill`
+- 当前增强点：Codex 工作流、坚果云 WebDAV、PDF 同步链路
