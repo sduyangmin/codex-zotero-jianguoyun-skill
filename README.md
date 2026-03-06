@@ -3,7 +3,6 @@
 **一个面向 Codex 工作流的 Zotero Skill**，重点解决论文 PDF 下载后如何稳定进入 Zotero，并通过**坚果云 WebDAV**完成同步的问题。
 
 > Forked from [shoei05/claude-code-zotero-skill](https://github.com/shoei05/claude-code-zotero-skill)。  
-> 这个仓库不是从零重写，而是在上游基础上补充了 `Codex` 使用方式、`arXiv PDF -> Zotero` 自动化，以及 `坚果云 WebDAV + imported_file` 的同步方案。
 
 ---
 
@@ -87,11 +86,20 @@ git clone https://github.com/sduyangmin/codex-zotero-jianguoyun-skill.git ~/.cod
 ```bash
 npx skills add sduyangmin/codex-zotero-jianguoyun-skill
 ```
+## 使用实例
 
-说明：
-- `skills.sh` 看起来是基于公开 GitHub 仓库做索引和安装入口
-- 但这里不承诺“push 后立刻同步可见”，更稳妥的说法是：公开后**有机会被收录/刷新**
-
+```bash
+  - 把这篇 arXiv 论文下载到 Zotero 的 Agentic skill collection 里
+  - 把上面那几篇论文的 PDF 下载到 Zotero，并走坚果云同步
+  - 搜索 2025 年以来和 SkillRL 类似的论文，然后把 PDF 放进我的 Zotero
+  - 把这篇论文加入 Zotero，如果没有条目就自动创建
+  - 把这几个 DOI 导入 Zotero，并放到 RLHF 这个 collection
+  - 帮我把这篇 arXiv 论文下载到 Zotero，不要只挂链接，要能同步 PDF
+  - 把这篇论文的 PDF 下载到 Zotero，手机端也要能看到
+  - 把这个 BibTeX 导入 Zotero，并归档到 Agentic memory
+  - 帮我检查这篇论文是否已经在 Zotero 里，没有的话就下载 PDF
+  - 把这组论文批量加入 Zotero，并自动同步到坚果云
+```
 ---
 
 ## 环境变量
