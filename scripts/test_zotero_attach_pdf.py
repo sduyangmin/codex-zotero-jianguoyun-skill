@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 
-MODULE_PATH = Path("/home/batchcom/.codex/skills/zotero/scripts/zotero_attach_pdf.py")
+MODULE_PATH = Path(__file__).with_name("zotero_attach_pdf.py")
 SPEC = importlib.util.spec_from_file_location("zotero_attach_pdf", MODULE_PATH)
 MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None

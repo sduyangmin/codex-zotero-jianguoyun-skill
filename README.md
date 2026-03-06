@@ -77,7 +77,7 @@
 发布到 GitHub 后，可以直接克隆到 skill 目录：
 
 ```bash
-git clone https://github.com/sduyangmin/codex-zotero-jianguoyun-skill.git ~/.codex/skills/zotero
+git clone https://github.com/sduyangmin/codex-zotero-jianguoyun-skill.git ~/.codex/skills/zotero-jianguoyun
 ```
 
 ### 方式 2：skills.sh / skills CLI
